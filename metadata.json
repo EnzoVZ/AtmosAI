@@ -1,0 +1,8 @@
+{
+  "name": "AtmosAI",
+  "description": "A next-generation lifestyle weather assistant using Gemini AI and immersive glassmorphism design.",
+  "requestFramePermissions": [
+    "geolocation",
+    "camera"
+  ]
+}
