@@ -1,9 +1,10 @@
 
-import React from 'react';
-import { MapPin, Wind, Droplets, Navigation, Zap, ThermometerSun, CloudRain, Waves } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { MapPin, Wind, Droplets, Navigation, Zap, ThermometerSun, CloudRain, Waves, CloudFog, Sun, Moon, Cloud, CloudLightning, CloudSnow, Sparkles } from 'lucide-react';
 import { AreaChart, Area, ResponsiveContainer, XAxis } from 'recharts';
 import { WeatherData, WeatherType } from '../types';
 import { getConditionText, WEATHER_CODES } from '../constants';
+import { generateSmartSummary } from '../services/geminiService';
 
 interface WeatherCardProps {
   data: WeatherData;
@@ -12,37 +13,54 @@ interface WeatherCardProps {
 export const WeatherCard: React.FC<WeatherCardProps> = ({ data }) => {
   const conditionText = getConditionText(data.current.conditionCode);
   const dateStr = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const [smartSummary, setSmartSummary] = useState("Analisando atmosfera...");
   
   // Micro-Widgets Logic
   const showFrizzAlert = data.current.humidity > 70;
   const showMosquitoAlert = data.current.temperature > 26 && data.current.humidity > 60;
   const showUVAlert = data.daily.uvIndex > 5;
-  const showWindAlert = data.current.windSpeed > 20;
-
-  // Smart Summary Logic
-  let smartSummary = "Condições estáveis para a próxima hora.";
-  const nextHourRain = data.minutely.slice(0, 4);
-  const isRainingNow = (data.minutely[0]?.precipitation || 0) > 0;
   
-  if (isRainingNow) {
-      const stopIndex = nextHourRain.findIndex(m => m.precipitation === 0);
-      if (stopIndex !== -1) {
-          smartSummary = `Chuva para em aprox. ${stopIndex * 15} min.`;
-      } else {
-          smartSummary = "Chuva contínua pelos próximos 60 min.";
-      }
-  } else {
-      const startIndex = nextHourRain.findIndex(m => m.precipitation > 0);
-      if (startIndex !== -1) {
-          smartSummary = `Chuva deve começar em ${startIndex * 15} min.`;
-      }
-  }
+  // Fog Logic
+  const isFoggy = [45, 48].includes(data.current.conditionCode);
+
+  // AI Smart Summary Effect
+  useEffect(() => {
+    let isMounted = true;
+    const fetchSummary = async () => {
+        const summary = await generateSmartSummary(data);
+        if (isMounted) setSmartSummary(summary);
+    };
+    fetchSummary();
+    return () => { isMounted = false; };
+  }, [data]);
 
   // Waveform Data with visual noise and Time Labels
   const chartData = data.minutely.map((m, i) => ({ 
       val: m.precipitation + (Math.random() * 0.05), // Minimal visual noise
       label: i === 0 ? 'Agora' : `${i * 15}m`
   }));
+
+  const getWeatherIcon = (code: number, isDay: boolean) => {
+    const type = WEATHER_CODES[code] || WeatherType.CLEAR;
+    const iconProps = { className: "w-4 h-4 inline-block mr-1" };
+    
+    switch (type) {
+        case WeatherType.CLEAR: 
+            return isDay ? <Sun {...iconProps} /> : <Moon {...iconProps} />;
+        case WeatherType.CLOUDY: 
+            return <Cloud {...iconProps} />;
+        case WeatherType.RAIN: 
+            return <CloudRain {...iconProps} />;
+        case WeatherType.STORM: 
+            return <CloudLightning {...iconProps} />;
+        case WeatherType.SNOW: 
+            return <CloudSnow {...iconProps} />;
+        case WeatherType.FOG: 
+            return <CloudFog {...iconProps} />;
+        default: 
+            return <Sun {...iconProps} />;
+    }
+  };
 
   return (
     <div className="w-full max-w-md mx-auto text-white mb-4 pt-8 px-2 relative z-20">
@@ -83,16 +101,33 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({ data }) => {
           {data.current.temperature}°
         </div>
         
-        {/* Real Feel */}
-        <div className="text-sm font-medium text-white/80 mt-[-0.5rem] mb-2 bg-black/20 px-3 py-1 rounded-full backdrop-blur-sm">
-            Sensação {data.current.apparentTemperature}° <span className="text-white/30 mx-1">|</span> {conditionText}
+        {/* Real Feel, Condition & UV */}
+        <div className="text-sm font-medium text-white/90 mt-[-0.5rem] mb-2 bg-black/20 px-4 py-1.5 rounded-full backdrop-blur-sm flex items-center gap-2 border border-white/5">
+            <span>Sensação {data.current.apparentTemperature}°</span>
+            <span className="text-white/20">|</span>
+            <span className="flex items-center">
+                {getWeatherIcon(data.current.conditionCode, data.current.isDay)}
+                {conditionText}
+            </span>
+            <span className="text-white/20">|</span>
+            <span className="text-blue-200">UV {data.daily.uvIndex.toFixed(0)}</span>
         </div>
         
-        {/* Smart Summary Pill - High Contrast */}
-        <div className="px-4 py-2 rounded-xl mt-1 flex items-center gap-2 bg-blue-100/10 border border-blue-200/20 backdrop-blur-md shadow-lg">
-            <CloudRain className="w-4 h-4 text-blue-200" />
-            <span className="text-xs text-blue-50 font-semibold tracking-wide">{smartSummary}</span>
-        </div>
+        {/* Fog Alert Banner */}
+        {isFoggy && (
+            <div className="w-full max-w-[280px] bg-gray-400/20 backdrop-blur-md border border-white/10 p-2 rounded-xl flex items-center gap-3 justify-center mb-1 animate-pulse-slow">
+                <CloudFog className="w-5 h-5 text-gray-200" />
+                <span className="text-xs font-semibold text-gray-100">Visibilidade Reduzida. Cuidado.</span>
+            </div>
+        )}
+
+        {/* Smart Summary Pill - AI Powered */}
+        {!isFoggy && (
+            <div className="px-4 py-2 rounded-xl mt-1 flex items-center gap-2 bg-blue-100/10 border border-blue-200/20 backdrop-blur-md shadow-lg transition-all duration-500">
+                <Sparkles className="w-3 h-3 text-blue-200 animate-pulse" />
+                <span className="text-xs text-blue-50 font-semibold tracking-wide">{smartSummary}</span>
+            </div>
+        )}
       </div>
 
       {/* Minutely Waveform Graph */}

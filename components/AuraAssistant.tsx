@@ -1,5 +1,6 @@
+
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Sparkles, Bot, Loader2 } from 'lucide-react';
+import { Send, Sparkles, Bot, Loader2, Link as LinkIcon } from 'lucide-react';
 import { ChatMessage, WeatherData } from '../types';
 import { generateAuraResponse } from '../services/geminiService';
 
@@ -14,7 +15,7 @@ export const AuraAssistant: React.FC<AuraAssistantProps> = ({ weatherData }) => 
     {
       id: 'welcome',
       role: 'model',
-      text: "Olá. Eu sou a Aura. Como posso ajudar você a planejar o seu dia com base nos elementos?",
+      text: "Olá. Eu sou a Aura. Estou conectada com inteligência avançada para planejar seu dia.",
       timestamp: new Date(),
     }
   ]);
@@ -42,12 +43,13 @@ export const AuraAssistant: React.FC<AuraAssistantProps> = ({ weatherData }) => 
     setIsLoading(true);
 
     try {
-      const responseText = await generateAuraResponse(input, weatherData);
+      const response = await generateAuraResponse(input, weatherData);
       
       const auraMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: 'model',
-        text: responseText,
+        text: response.text,
+        sources: response.sources,
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, auraMsg]);
@@ -62,12 +64,12 @@ export const AuraAssistant: React.FC<AuraAssistantProps> = ({ weatherData }) => 
     <div className="glass-panel rounded-3xl p-4 h-[500px] flex flex-col w-full max-w-md mx-auto relative overflow-hidden">
       {/* Header */}
       <div className="flex items-center gap-2 mb-4 pb-4 border-b border-white/10">
-        <div className="p-2 bg-white/10 rounded-full">
-           <Sparkles className="w-5 h-5 text-yellow-200" />
+        <div className="p-2 bg-white/10 rounded-full animate-pulse-slow">
+           <Sparkles className="w-5 h-5 text-purple-200" />
         </div>
         <div>
-            <h3 className="font-bold text-white text-lg">Aura</h3>
-            <p className="text-xs text-blue-100/70">AI Planejador de Estilo de Vida</p>
+            <h3 className="font-bold text-white text-lg">Aura Pro</h3>
+            <p className="text-xs text-blue-100/70">Powered by Gemini 3.0</p>
         </div>
       </div>
 
@@ -76,7 +78,7 @@ export const AuraAssistant: React.FC<AuraAssistantProps> = ({ weatherData }) => 
         {messages.map((msg) => (
           <div
             key={msg.id}
-            className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+            className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
           >
             <div
               className={`max-w-[85%] p-3 rounded-2xl text-sm leading-relaxed ${
@@ -87,13 +89,31 @@ export const AuraAssistant: React.FC<AuraAssistantProps> = ({ weatherData }) => 
             >
               {msg.text}
             </div>
+            
+            {/* Sources Display */}
+            {msg.sources && msg.sources.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2 max-w-[85%]">
+                    {msg.sources.slice(0, 3).map((src, idx) => (
+                        <a 
+                            key={idx} 
+                            href={src.uri} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-[10px] bg-white/5 hover:bg-white/10 px-2 py-1 rounded-md text-blue-200 transition-colors border border-white/5"
+                        >
+                            <LinkIcon className="w-3 h-3" />
+                            <span className="truncate max-w-[100px]">{src.title}</span>
+                        </a>
+                    ))}
+                </div>
+            )}
           </div>
         ))}
         {isLoading && (
           <div className="flex justify-start">
             <div className="bg-white/10 p-3 rounded-2xl rounded-bl-none flex items-center gap-2">
-               <Loader2 className="w-4 h-4 text-white animate-spin" />
-               <span className="text-xs text-white/70">Consultando sensores...</span>
+               <Loader2 className="w-4 h-4 text-purple-200 animate-spin" />
+               <span className="text-xs text-purple-100/70">Pensando profundamente...</span>
             </div>
           </div>
         )}
@@ -106,8 +126,8 @@ export const AuraAssistant: React.FC<AuraAssistantProps> = ({ weatherData }) => 
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-          placeholder="Pergunte à Aura..."
-          className="glass-input w-full rounded-full py-3 pl-4 pr-12 text-white placeholder-white/40 outline-none focus:border-blue-400/50 transition-colors"
+          placeholder="Pergunte sobre clima, eventos ou locais..."
+          className="glass-input w-full rounded-full py-3 pl-4 pr-12 text-white placeholder-white/40 outline-none focus:border-purple-400/50 transition-colors"
         />
         <button
           onClick={handleSend}
